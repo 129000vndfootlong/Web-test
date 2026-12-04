@@ -238,71 +238,74 @@ const sugCard = (c, why) => `<div class="col-sm-6 col-lg-4"><a href="course.html
   <span class="badge text-bg-dark">${esc(why)}</span> <span class="float-end fw-bold">${money(c.price)}</span></div></div></a></div>`;
 const certDate = e => new Date(e.completedAt || Date.now()).toLocaleDateString([], { year: 'numeric', month: 'long', day: 'numeric' });
 const certId = e => 'ST-' + String(e.courseId).padStart(3, '0') + '-' + String(state.user?.userId ?? 0).slice(-4).padStart(4, '0');
-// Seal geometry shared by the HTML (SVG) and the canvas certificate: scalloped rim, 5-point star, two ribbon tails
-const sealGeom = (cx, cy, r) => {
-  const k = r / 84, pol = (n, ro, ri) => Array.from({ length: n * 2 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / n, d = i % 2 ? ri : ro; return [cx + d * Math.cos(a), cy + d * Math.sin(a)]; });
-  const rib = s => [[62, 38], [18, 56], [30, 139], [48, 124], [68, 139]].map(([x, y]) => [cx + s * x * k, cy + y * k]);
-  return { scallop: pol(24, r, r * .92), star: pol(5, r * .46, r * .19), ribbons: [rib(-1), rib(1)] };
-};
-const SEAL_SVG = (() => {
-  const S = sealGeom(50, 46, 40), p = a => a.map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)).join(' ');
-  return '<svg class="cert-seal" viewBox="0 0 100 118" aria-hidden="true"><defs><linearGradient id="stSeal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dd95"/><stop offset=".5" stop-color="#c9a24a"/><stop offset="1" stop-color="#a8812f"/></linearGradient></defs>'
-    + S.ribbons.map(r => '<polygon points="' + p(r) + '" fill="#3b2ea8" stroke="#2a1d6e" stroke-width="1"/>').join('')
-    + '<polygon points="' + p(S.scallop) + '" fill="url(#stSeal)" stroke="#a8812f" stroke-width=".8"/><circle cx="50" cy="46" r="30.4" fill="#2a1d6e"/><circle cx="50" cy="46" r="27.2" fill="none" stroke="url(#stSeal)" stroke-width="1.2"/><polygon points="' + p(S.star) + '" fill="url(#stSeal)"/></svg>';
-})();
-const certificateHtml = e => `<div class="cert-wrap"><div class="cert"><div class="cert-paper"><i class="cert-c tl"></i><i class="cert-c tr"></i><i class="cert-c bl"></i><i class="cert-c br"></i><div class="cert-in">
-  <div class="cert-top"><div class="cert-brand">Skill<span>Trail</span></div>
-  <div class="cert-title">CERTIFICATE</div><div class="cert-sub">OF COMPLETION</div></div>
-  <div class="cert-mid"><div class="cert-line">This certificate is proudly presented to</div>
+// Mortarboard icon geometry (same icon as the site logo), shared by the HTML (SVG) and the canvas certificate
+const capGeom = (cx, cy, s) => { const m = pts => pts.map(([x, y]) => [cx + (x - 50) * s, cy + (y - 51) * s]);
+  return { cap: m([[50, 24], [88, 41], [50, 58], [12, 41]]), base: m([[28, 52], [50, 62], [72, 52], [72, 68], [50, 78], [28, 68]]), tassel: m([[84, 43], [84, 64]]), dot: m([[84, 67]])[0], dotR: 3.2 * s, tw: 3 * s }; };
+const capInner = (cx, cy, s) => { const G = capGeom(cx, cy, s), p = a => a.map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)).join(' ');
+  return '<polygon points="' + p(G.cap) + '" fill="#fff"/><polygon points="' + p(G.base) + '" fill="#fff" fill-opacity=".85"/><line x1="' + G.tassel[0][0].toFixed(1) + '" y1="' + G.tassel[0][1].toFixed(1) + '" x2="' + G.tassel[1][0].toFixed(1) + '" y2="' + G.tassel[1][1].toFixed(1) + '" stroke="#fff" stroke-width="' + G.tw.toFixed(1) + '" stroke-linecap="round"/><circle cx="' + G.dot[0].toFixed(1) + '" cy="' + G.dot[1].toFixed(1) + '" r="' + G.dotR.toFixed(1) + '" fill="#fff"/>'; };
+const CAP_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true">' + capInner(50, 50, .78) + '</svg>';
+const SEAL_SVG = '<svg class="cert-seal" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="stSealG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d5dfc"/><stop offset="1" stop-color="#ff5fa2"/></linearGradient></defs>'
+  + '<circle class="cert-ring" cx="50" cy="50" r="47" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0.1 4.3"/><circle cx="50" cy="50" r="42" fill="none" stroke="#22d3ee" stroke-width="1.4"/><circle cx="50" cy="50" r="38" fill="url(#stSealG)"/>' + capInner(50, 50, .62) + '</svg>';
+const certificateHtml = e => `<div class="cert-wrap"><div class="cert"><div class="cert-paper"><div class="cert-fx" aria-hidden="true"><i class="o1"></i><i class="o2"></i><span class="sp s1"></span><span class="sp s2"></span><span class="sp s3"></span></div><div class="cert-in">
+  <div class="cert-top"><div class="cert-brand"><span class="cert-logo">${CAP_SVG}</span><span>Skill<b class="cert-g">Trail</b></span></div>
+  <div class="cert-eyebrow">CERTIFICATE OF COMPLETION</div></div>
+  <div class="cert-mid"><div class="cert-line">This certifies that</div>
   <div class="cert-name">${esc(e.studentName || state.user?.fullName || 'Learner')}</div>
-  <div class="cert-line">for successfully completing the course</div><div class="cert-course">${esc(e.title)}</div></div>
+  <div class="cert-line">has successfully completed the course</div><div class="cert-course cert-g">${esc(e.title)}</div></div>
   <div class="cert-foot"><div class="cert-sig"><b>${certDate(e)}</b><small>Date</small></div>${SEAL_SVG}<div class="cert-sig"><b>${certId(e)}</b><small>Certificate ID</small></div></div></div></div></div></div>`;
 // Print / Save as PDF: opens a blank A4-landscape page that the certificate fills edge to edge
 function printCertificate(e) {
   const w = open('', '_blank'); if (!w) { toast('Allow pop-ups to print your certificate', 'warning'); return; }
-  w.document.write('<!doctype html><title>Certificate - ' + esc(e.title) + '</title><link href="' + CERT_FONTS + '" rel="stylesheet"><style>' + CERT_CSS + '@page{size:A4 landscape;margin:0}html,body{margin:0;height:100%;background:#fff;font-family:Poppins,Arial,sans-serif}.cert-wrap{width:100vw;height:100vh}.cert{height:100%;aspect-ratio:auto;border-radius:0}</style>' + certificateHtml(e) + '<script>onload=()=>(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>setTimeout(()=>print(),300))<\/script>');
+  w.document.write('<!doctype html><title>Certificate - ' + esc(e.title) + '</title><link href="' + CERT_FONTS + '" rel="stylesheet"><style>' + CERT_CSS + '@page{size:A4 landscape;margin:0}html,body{margin:0;height:100%;background:#0b1020;font-family:Poppins,Arial,sans-serif}.cert-wrap{width:100vw;height:100vh}.cert{height:100%;aspect-ratio:auto;border-radius:0}.cert-paper{border-radius:0}.cert-fx .o1,.cert-fx .o2,.cert-fx .sp,.cert-ring{animation:none!important}.cert-fx .sp{opacity:.8}</style>' + certificateHtml(e) + '<script>onload=()=>(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>setTimeout(()=>print(),300))<\/script>');
   w.document.close();
 }
 // Draws the certificate on a canvas (1754x1240 = A4 landscape @150dpi) so it can be downloaded or copied as a PNG
 async function certificateCanvas(e) {
-  try { await Promise.all([document.fonts.load('800 60px Poppins'), document.fonts.load('600 40px Poppins'), document.fonts.load('400 30px Poppins'), document.fonts.load('800 60px "Playfair Display"'), document.fonts.load('700 60px "Playfair Display"'), document.fonts.load('italic 700 60px "Playfair Display"')]); } catch { }
-  const W = 1754, H = 1240, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), F = 'Poppins, Arial, sans-serif', SF = '"Playfair Display", Georgia, serif';
-  const INDIGO = '#2a1d6e', GOLD = '#c9a24a', GOLD_D = '#a8812f';
+  try { await Promise.all([document.fonts.load('800 60px Poppins'), document.fonts.load('700 40px Poppins'), document.fonts.load('600 40px Poppins'), document.fonts.load('400 30px Poppins')]); } catch { }
+  const W = 1754, H = 1240, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), F = 'Poppins, Arial, sans-serif';
+  const BR1 = '#6d5dfc', BR2 = '#ff5fa2', BR3 = '#22d3ee', BR1L = '#8f82ff', MUTED = 'rgba(255,255,255,.62)';
   const ls = px => { if ('letterSpacing' in g) g.letterSpacing = px + 'px'; };
-  const fit = (t, style, size, max, fam) => { do { g.font = style + ' ' + size + 'px ' + fam; size -= 2; } while (g.measureText(t).width > max && size > 20); };
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); };
+  const fit = (t, weight, size, max) => { do { g.font = weight + ' ' + size + 'px ' + F; size -= 2; } while (g.measureText(t).width > max && size > 20); };
   const poly = pts => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
-  const fade = (x1, x2, y, h, flip) => { const gr = g.createLinearGradient(x1, 0, x2, 0); gr.addColorStop(flip ? 1 : 0, 'rgba(201,162,74,0)'); gr.addColorStop(flip ? 0 : 1, GOLD); g.fillStyle = gr; g.fillRect(Math.min(x1, x2), y, Math.abs(x2 - x1), h); };
-  // indigo frame, cream paper, double gold line, corner diamonds
-  const fr = g.createLinearGradient(0, 0, W, H); fr.addColorStop(0, INDIGO); fr.addColorStop(.5, '#4b3bd1'); fr.addColorStop(1, INDIGO); g.fillStyle = fr; g.fillRect(0, 0, W, H);
-  const pp = g.createRadialGradient(W / 2, H * .45, 60, W / 2, H * .45, 1050); pp.addColorStop(0, '#fffefb'); pp.addColorStop(1, '#fff9ea'); g.fillStyle = pp; g.fillRect(32, 32, W - 64, H - 64);
-  g.strokeStyle = GOLD; g.lineWidth = 5; g.strokeRect(32, 32, W - 64, H - 64); g.lineWidth = 2.5; g.strokeRect(60, 60, W - 120, H - 120);
-  [[32, 32], [W - 32, 32], [32, H - 32], [W - 32, H - 32]].forEach(([x, y]) => { g.fillStyle = GOLD; poly([[x, y - 28], [x + 28, y], [x, y + 28], [x - 28, y]]); g.fill(); g.fillStyle = INDIGO; poly([[x, y - 13], [x + 13, y], [x, y + 13], [x - 13, y]]); g.fill(); });
+  const glow = (x, y, r, rgba) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, rgba); gr.addColorStop(1, rgba.replace(/[\d.]+\)$/, '0)')); g.fillStyle = gr; g.fillRect(6, 6, W - 12, H - 12); };
+  const fade = (x1, x2, y, h, flip, rgb) => { const gr = g.createLinearGradient(x1, 0, x2, 0); gr.addColorStop(flip ? 1 : 0, 'rgba(' + rgb + ',0)'); gr.addColorStop(flip ? 0 : 1, 'rgb(' + rgb + ')'); g.fillStyle = gr; g.fillRect(Math.min(x1, x2), y, Math.abs(x2 - x1), h); };
+  const drawCap = (cx, cy, s) => { const G = capGeom(cx, cy, s); g.fillStyle = '#fff'; poly(G.cap); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; poly(G.base); g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = G.tw; g.lineCap = 'round'; g.beginPath(); g.moveTo(G.tassel[0][0], G.tassel[0][1]); g.lineTo(G.tassel[1][0], G.tassel[1][1]); g.stroke(); g.lineCap = 'butt';
+    g.beginPath(); g.arc(G.dot[0], G.dot[1], G.dotR, 0, 7); g.fillStyle = '#fff'; g.fill(); };
+  // gradient frame, dark navy page with soft brand glows, glass panel
+  const fr = g.createLinearGradient(0, 0, W, H); fr.addColorStop(0, BR1); fr.addColorStop(.55, BR2); fr.addColorStop(1, BR3); g.fillStyle = fr; g.fillRect(0, 0, W, H);
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0b1020'); bg.addColorStop(.55, '#1a1040'); bg.addColorStop(1, '#0b1020'); g.fillStyle = bg; g.fillRect(6, 6, W - 12, H - 12);
+  glow(W * .1, H * .06, 820, 'rgba(109,93,252,.5)'); glow(W * .92, H * .96, 880, 'rgba(255,95,162,.38)'); glow(W * .88, H * .08, 570, 'rgba(34,211,238,.18)');
+  g.fillStyle = 'rgba(255,255,255,.04)'; rr(40, 40, W - 80, H - 80, 26); g.fill(); g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 2; g.stroke();
+  const spark = (x, y, r, col, al) => { g.save(); g.globalAlpha = al; g.fillStyle = col; poly([[0, -1], [.24, -.24], [1, 0], [.24, .24], [0, 1], [-.24, .24], [-1, 0], [-.24, -.24]].map(([a, b]) => [x + a * r, y + b * r])); g.fill(); g.restore(); };
+  spark(W * .87, H * .12 + 17, 17, '#fde68a', .85); spark(W * .06 + 13, H * .55 + 13, 13, '#fde68a', .7); spark(W * .11 + 9, H * .32 + 9, 9, '#ffffff', .75);
   g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-  // brand
-  g.font = '800 62px ' + SF; const a = 'Skill', b = 'Trail', wa = g.measureText(a).width, wb = g.measureText(b).width, x0 = W / 2 - (wa + wb) / 2;
-  g.fillStyle = '#1a1040'; g.fillText(a, x0, 188); g.fillStyle = '#4b3bd1'; g.fillText(b, x0 + wa, 188); g.textAlign = 'center';
-  // title
-  g.fillStyle = INDIGO; g.font = '800 124px ' + SF; ls(16); g.fillText('CERTIFICATE', W / 2 + 8, 322); ls(0);
-  g.fillStyle = GOLD_D; g.font = '600 30px ' + F; ls(14); const st = 'OF COMPLETION', sw = g.measureText(st).width; g.fillText(st, W / 2 + 7, 392); ls(0);
-  fade(W / 2 - sw / 2 - 50 - 190, W / 2 - sw / 2 - 50, 381, 3, false); fade(W / 2 + sw / 2 + 50, W / 2 + sw / 2 + 50 + 190, 381, 3, true);
+  // brand: gradient logo tile + "SkillTrail"
+  g.font = '800 56px ' + F; const a = 'Skill', b = 'Trail', wa = g.measureText(a).width, wb = g.measureText(b).width, T = 72, gap = 22, x0 = W / 2 - (T + gap + wa + wb) / 2;
+  const lg = g.createLinearGradient(x0, 120, x0 + T, 120 + T); lg.addColorStop(0, BR1); lg.addColorStop(1, BR2); g.fillStyle = lg; rr(x0, 120, T, T, 20); g.fill(); drawCap(x0 + T / 2, 120 + T / 2, T / 100 * .78);
+  g.fillStyle = '#fff'; g.font = '800 56px ' + F; g.fillText(a, x0 + T + gap, 177); const tg = g.createLinearGradient(x0 + T + gap + wa, 0, x0 + T + gap + wa + wb, 0); tg.addColorStop(0, BR1L); tg.addColorStop(1, BR2); g.fillStyle = tg; g.fillText(b, x0 + T + gap + wa, 177);
+  g.textAlign = 'center';
+  // eyebrow
+  g.fillStyle = BR3; g.font = '700 32px ' + F; ls(11); const et = 'CERTIFICATE OF COMPLETION', ew = g.measureText(et).width; g.fillText(et, W / 2 + 5, 290); ls(0);
+  fade(W / 2 - ew / 2 - 40 - 190, W / 2 - ew / 2 - 40, 279, 3, false, '34,211,238'); fade(W / 2 + ew / 2 + 40, W / 2 + ew / 2 + 40 + 190, 279, 3, true, '34,211,238');
   // recipient
-  g.fillStyle = '#6b6685'; g.font = '400 34px ' + F; g.fillText('This certificate is proudly presented to', W / 2, 488);
-  const name = e.studentName || state.user?.fullName || 'Learner'; g.fillStyle = '#1a1040'; fit(name, 'italic 700', 132, 1300, SF); g.fillText(name, W / 2, 625);
-  const nw = Math.min(1360, g.measureText(name).width + 160); fade(W / 2 - nw / 2, W / 2, 652, 4, false); fade(W / 2, W / 2 + nw / 2, 652, 4, true);
-  g.fillStyle = '#6b6685'; g.font = '400 34px ' + F; g.fillText('for successfully completing the course', W / 2, 742);
-  g.fillStyle = INDIGO; fit(e.title, '700', 76, 1400, SF); g.fillText(e.title, W / 2, 840);
-  // seal
-  const cy = 985, R = 84, S = sealGeom(W / 2, cy, R), sg = g.createLinearGradient(W / 2 - R, cy - R, W / 2 + R, cy + R); sg.addColorStop(0, '#f6dd95'); sg.addColorStop(.5, GOLD); sg.addColorStop(1, GOLD_D);
-  S.ribbons.forEach(r => { poly(r); g.fillStyle = '#3b2ea8'; g.fill(); g.strokeStyle = INDIGO; g.lineWidth = 2; g.stroke(); });
-  poly(S.scallop); g.fillStyle = sg; g.fill(); g.strokeStyle = GOLD_D; g.lineWidth = 2; g.stroke();
-  g.beginPath(); g.arc(W / 2, cy, R * .76, 0, 7); g.fillStyle = INDIGO; g.fill();
-  g.beginPath(); g.arc(W / 2, cy, R * .68, 0, 7); g.strokeStyle = sg; g.lineWidth = 3; g.stroke();
-  poly(S.star); g.fillStyle = sg; g.fill();
+  g.fillStyle = MUTED; g.font = '400 34px ' + F; g.fillText('This certifies that', W / 2, 420);
+  const name = e.studentName || state.user?.fullName || 'Learner'; g.fillStyle = '#fff'; fit(name, 800, 124, 1300); g.fillText(name, W / 2, 562);
+  const nw = Math.min(1360, g.measureText(name).width + 160), ug = g.createLinearGradient(W / 2 - nw / 2, 0, W / 2 + nw / 2, 0); ug.addColorStop(0, 'rgba(109,93,252,0)'); ug.addColorStop(.3, BR1L); ug.addColorStop(.7, BR2); ug.addColorStop(1, 'rgba(255,95,162,0)'); g.fillStyle = ug; g.fillRect(W / 2 - nw / 2, 590, nw, 5);
+  g.fillStyle = MUTED; g.font = '400 34px ' + F; g.fillText('has successfully completed the course', W / 2, 680);
+  fit(e.title, 700, 76, 1400); const cw = g.measureText(e.title).width, cg = g.createLinearGradient(W / 2 - cw / 2, 0, W / 2 + cw / 2, 0); cg.addColorStop(0, BR1L); cg.addColorStop(1, BR2); g.fillStyle = cg; g.fillText(e.title, W / 2, 782);
+  // seal: gradient disc, cyan ring, dotted outer ring, mortarboard
+  const cy = 985, R = 88, k = R / 50, sg = g.createLinearGradient(W / 2 - 38 * k, cy - 38 * k, W / 2 + 38 * k, cy + 38 * k); sg.addColorStop(0, BR1); sg.addColorStop(1, BR2);
+  g.save(); g.shadowColor = 'rgba(255,95,162,.5)'; g.shadowBlur = 36; g.beginPath(); g.arc(W / 2, cy, 38 * k, 0, 7); g.fillStyle = sg; g.fill(); g.restore();
+  g.save(); g.setLineDash([0.1, 4.3 * k]); g.lineCap = 'round'; g.lineWidth = 2.2 * k; g.strokeStyle = 'rgba(255,255,255,.3)'; g.beginPath(); g.arc(W / 2, cy, 47 * k, 0, 7); g.stroke(); g.restore();
+  g.beginPath(); g.arc(W / 2, cy, 42 * k, 0, 7); g.strokeStyle = BR3; g.lineWidth = 1.7 * k; g.stroke();
+  drawCap(W / 2, cy, .62 * k);
   // date + certificate id
   [[certDate(e), 'DATE', 470], [certId(e), 'CERTIFICATE ID', W - 470]].forEach(([v, l, x]) => {
-    g.fillStyle = '#1a1040'; g.font = '700 36px ' + F; g.fillText(v, x, 1034);
-    g.fillStyle = GOLD; g.fillRect(x - 190, 1054, 380, 3);
-    g.fillStyle = '#8a8499'; g.font = '500 24px ' + F; ls(5); g.fillText(l, x + 2, 1098); ls(0);
+    g.fillStyle = '#fff'; g.font = '600 36px ' + F; g.fillText(v, x, 1034);
+    g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(x - 190, 1054, 380, 3);
+    g.fillStyle = BR3; g.font = '500 24px ' + F; ls(5); g.fillText(l, x + 2, 1098); ls(0);
   });
   return cv;
 }
@@ -348,27 +351,38 @@ function confetti() {
   for (let i = 0; i < 80; i++) { const b = document.createElement('i'); b.style.cssText = `left:${Math.random() * 100}%;background:${colors[i % 5]};animation-delay:${Math.random() * 1.2}s;animation-duration:${2.4 + Math.random() * 2}s;transform:rotate(${Math.random() * 360}deg)`; box.append(b); }
   document.body.append(box); setTimeout(() => box.remove(), 5500);
 }
-const CERT_FONTS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,800;1,700&display=swap';
+const CERT_FONTS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap';
 const CERT_CSS = `.cert-wrap{container-type:inline-size;width:100%}
-.cert{box-sizing:border-box;width:100%;aspect-ratio:297/210;padding:.9em;background:linear-gradient(135deg,#2a1d6e,#4b3bd1 50%,#2a1d6e);border-radius:.5em;color:#1a1040;font-size:1.9cqw;font-family:Poppins,Arial,sans-serif;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.cert-paper{position:relative;box-sizing:border-box;height:100%;padding:.45em;border:.14em solid #c9a24a;background:radial-gradient(circle at 50% 45%,#fffefb,#fff9ea)}
-.cert-c{position:absolute;width:1.1em;height:1.1em;background:#c9a24a;transform:rotate(45deg)}.cert-c::after{content:"";position:absolute;inset:.3em;background:#2a1d6e}
-.cert-c.tl{top:-.7em;left:-.7em}.cert-c.tr{top:-.7em;right:-.7em}.cert-c.bl{bottom:-.7em;left:-.7em}.cert-c.br{bottom:-.7em;right:-.7em}
-.cert-in{box-sizing:border-box;height:100%;border:.07em solid #c9a24a;padding:1.3em 2.4em 1.1em;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center}
-.cert-top{display:flex;flex-direction:column;align-items:center}
-.cert-brand,.cert-title,.cert-name,.cert-course{font-family:'Playfair Display',Georgia,serif}
-.cert-brand{font-weight:800;font-size:1.9em;line-height:1.2}.cert-brand span{color:#4b3bd1}
-.cert-title{font-weight:800;font-size:3.7em;line-height:1.1;letter-spacing:.13em;margin-right:-.13em;color:#2a1d6e}
-.cert-sub{display:flex;align-items:center;gap:.9em;font-size:.95em;font-weight:600;letter-spacing:.45em;color:#a8812f}
-.cert-sub::before,.cert-sub::after{content:"";width:5.5em;height:.07em;background:linear-gradient(90deg,rgba(201,162,74,0),#c9a24a)}.cert-sub::after{transform:scaleX(-1)}
+.cert{box-sizing:border-box;width:100%;aspect-ratio:297/210;padding:.14em;border-radius:1em;background:linear-gradient(135deg,#6d5dfc,#ff5fa2 55%,#22d3ee);color:#fff;font-size:1.9cqw;font-family:Poppins,Arial,sans-serif;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.cert-paper{position:relative;overflow:hidden;box-sizing:border-box;height:100%;padding:.9em;border-radius:.9em;background:radial-gradient(circle at 10% 6%,rgba(109,93,252,.5),transparent 42%),radial-gradient(circle at 92% 96%,rgba(255,95,162,.38),transparent 44%),radial-gradient(circle at 88% 8%,rgba(34,211,238,.18),transparent 30%),linear-gradient(135deg,#0b1020,#1a1040 55%,#0b1020)}
+.cert-in{position:relative;z-index:1;box-sizing:border-box;height:100%;border:.07em solid rgba(255,255,255,.14);border-radius:.7em;background:rgba(255,255,255,.04);padding:1.5em 2.4em 1.2em;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center}
+.cert-g{background:linear-gradient(90deg,#8f82ff,#ff5fa2);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+.cert-top{display:flex;flex-direction:column;align-items:center;gap:1em}
+.cert-brand{display:flex;align-items:center;gap:.6em;font-weight:800;font-size:1.75em;line-height:1.2}.cert-brand b{font-weight:800}
+.cert-logo{display:grid;place-items:center;width:1.5em;height:1.5em;border-radius:.4em;background:linear-gradient(135deg,#6d5dfc,#ff5fa2)}.cert-logo svg{width:100%;height:100%}
+.cert-eyebrow{display:flex;align-items:center;gap:1em;color:#22d3ee;font-size:1.05em;font-weight:700;letter-spacing:.3em}
+.cert-eyebrow::before,.cert-eyebrow::after{content:"";width:5.5em;height:.08em;background:linear-gradient(90deg,rgba(34,211,238,0),#22d3ee)}.cert-eyebrow::after{transform:scaleX(-1)}
 .cert-mid{display:flex;flex-direction:column;align-items:center;gap:.4em;max-width:100%}
-.cert-line{color:#6b6685;font-size:1.05em}
-.cert-name{font-style:italic;font-weight:700;font-size:3.5em;line-height:1.2;padding:0 1.2em .05em;max-width:100%;overflow-wrap:anywhere;background:linear-gradient(90deg,rgba(201,162,74,0),#c9a24a,rgba(201,162,74,0)) bottom/100% .07em no-repeat}
-.cert-course{font-weight:700;font-size:2.1em;line-height:1.25;max-width:100%;color:#2a1d6e}
+.cert-line{color:rgba(255,255,255,.62);font-size:1.05em}
+.cert-name{font-weight:800;font-size:3.4em;line-height:1.25;color:#fff;padding:0 1.2em .1em;max-width:100%;overflow-wrap:anywhere;background:linear-gradient(90deg,rgba(109,93,252,0),#8f82ff 30%,#ff5fa2 70%,rgba(255,95,162,0)) bottom/100% .08em no-repeat}
+.cert-course{font-weight:700;font-size:2.1em;line-height:1.3;max-width:100%}
 .cert-foot{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;width:100%}
-.cert-sig b{display:block;width:14em;max-width:90%;margin:0 auto;padding-bottom:.3em;font-size:1.1em;border-bottom:.07em solid #c9a24a}
-.cert-sig small{display:block;margin-top:.35em;color:#8a8499;font-size:.8em;font-weight:500;letter-spacing:.2em;text-transform:uppercase}
-.cert-seal{display:block;width:6em;height:auto}`;
+.cert-sig b{display:block;width:14em;max-width:90%;margin:0 auto;padding-bottom:.3em;font-size:1.1em;font-weight:600;border-bottom:.07em solid rgba(255,255,255,.22)}
+.cert-sig small{display:block;margin-top:.35em;color:#22d3ee;font-size:.8em;font-weight:500;letter-spacing:.2em;text-transform:uppercase}
+.cert-seal{display:block;width:6.4em;height:auto;filter:drop-shadow(0 0 .5em rgba(255,95,162,.45))}
+.cert-fx{position:absolute;inset:0;pointer-events:none}
+.cert-fx .o1,.cert-fx .o2{position:absolute;border-radius:50%;filter:blur(2.4em);animation:certFloat 18s ease-in-out infinite}
+.cert-fx .o1{width:15em;height:15em;background:#6d5dfc;opacity:.34;top:-5em;left:-5em}
+.cert-fx .o2{width:13em;height:13em;background:#ff5fa2;opacity:.26;bottom:-4em;right:-4em;animation-delay:-7s}
+.cert-fx .sp{position:absolute;background:#fde68a;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:certTwinkle 3.6s ease-in-out infinite}
+.cert-fx .s1{top:12%;right:13%;width:1em;height:1em}
+.cert-fx .s2{top:55%;left:6%;width:.75em;height:.75em;animation-duration:4.2s;animation-delay:-1.3s}
+.cert-fx .s3{top:32%;left:11%;width:.55em;height:.55em;background:#fff;animation-duration:3.1s;animation-delay:-2.2s}
+.cert-ring{transform-box:fill-box;transform-origin:center;animation:certSpin 40s linear infinite}
+@keyframes certFloat{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(2em,-1.4em) scale(1.12)}66%{transform:translate(-1.6em,1.6em) scale(.92)}}
+@keyframes certTwinkle{0%,100%{opacity:.25;transform:scale(.7) rotate(0)}50%{opacity:1;transform:scale(1.15) rotate(45deg)}}
+@keyframes certSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.cert-fx .o1,.cert-fx .o2,.cert-fx .sp,.cert-ring{animation:none}}`;
 
 /* ===== personal courses: private / public switch. Public needs an admin's approval; a rejection arrives as a notification with the reason ===== */
 const VIS = { DRAFT: ['secondary', 'lock-fill', 'Private'], PENDING: ['warning text-dark', 'hourglass-split', 'Waiting for admin'], REJECTED: ['danger', 'x-octagon-fill', 'Not approved'], PUBLISHED: ['success', 'globe2', 'Public'] };
@@ -407,7 +421,7 @@ function card(c, mine) {
 (function layout() {
   const p = location.pathname.split('/').pop() || 'index.html', on = h => p === h ? ' active' : '', u = state.user, role = u?.role;
   document.body.classList.add('d-flex', 'flex-column', 'min-vh-100');
-  document.head.insertAdjacentHTML('beforeend', '<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,800;1,700&display=swap" rel="stylesheet"><style>' + UI_CSS + CERT_CSS + '</style><link href="css/fx.css" rel="stylesheet">');
+  document.head.insertAdjacentHTML('beforeend', '<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>' + UI_CSS + CERT_CSS + '</style><link href="css/fx.css" rel="stylesheet">');
   const pill = '';
   const avatar = u?.avatar || '';
   document.body.insertAdjacentHTML('afterbegin', `<div class="bg"><i></i><i></i><i></i><i></i></div>

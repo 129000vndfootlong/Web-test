@@ -91,8 +91,9 @@
 
       function renderFilters() {
         const el = $('#ssFilters'); if (!el) return;
-        const tabs = [['all', 'All sessions'], ['open', 'Seats available']].concat(isStudent() ? [['mine', 'My bookings']] : []);
-        el.innerHTML = tabs.map(([k, l]) => `<button type="button" role="tab" class="ss-tab${filter === k ? ' on' : ''}" data-filter="${k}">${l}</button>`).join('');
+        const tabs = [{ k: 'all', l: 'All sessions' }, { k: 'open', l: 'Seats available' }];
+        if (isStudent()) tabs.push({ k: 'mine', l: 'My bookings' });
+        el.innerHTML = tabs.map(({ k, l }) => `<button type="button" role="tab" class="ss-tab${filter === k ? ' on' : ''}" data-filter="${k}">${l}</button>`).join('');
       }
 
       function renderLive() {

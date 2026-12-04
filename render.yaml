@@ -1,0 +1,45 @@
+# Render Blueprint: one Docker web service + one PostgreSQL database.
+# The repo root is the skilltrail folder itself (the one with the Dockerfile), so there is no rootDir line.
+# Check the plan names (Render changes its plans from time to time).
+# Secrets marked sync:false are asked for in the dashboard the first time the Blueprint is applied.
+databases:
+  - name: skilltrail-db
+    databaseName: skilltrail
+    user: skilltrail
+    plan: free
+
+services:
+  - type: web
+    name: skilltrail
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    envVars:
+      - key: SKILLTRAIL_DB_HOST
+        fromDatabase: { name: skilltrail-db, property: host }
+      - key: SKILLTRAIL_DB_PORT
+        fromDatabase: { name: skilltrail-db, property: port }
+      - key: SKILLTRAIL_DB_NAME
+        fromDatabase: { name: skilltrail-db, property: database }
+      - key: SKILLTRAIL_DB_USERNAME
+        fromDatabase: { name: skilltrail-db, property: user }
+      - key: SKILLTRAIL_DB_PASSWORD
+        fromDatabase: { name: skilltrail-db, property: password }
+      - key: SKILLTRAIL_JWT_SECRET
+        generateValue: true
+      - key: SKILLTRAIL_BASE_URL
+        sync: false          # e.g. https://skilltrail.onrender.com
+      - key: SKILLTRAIL_MAIL_HOST
+        sync: false          # e.g. smtp-relay.brevo.com (leave empty to use smtp.gmail.com)
+      - key: SKILLTRAIL_MAIL_PORT
+        value: "2525"        # Render's free plan blocks 25/465/587, so use 2525
+      - key: SKILLTRAIL_MAIL_FROM
+        sync: false          # a sender address verified with your mail service
+      - key: SKILLTRAIL_MAIL_BANNER_URL
+        value: https://raw.githubusercontent.com/129000vndfootlong/Web-test/main/src/main/resources/mail/skilltrail-banner.gif
+      - key: SKILLTRAIL_MAIL_USERNAME
+        sync: false
+      - key: SKILLTRAIL_MAIL_PASSWORD
+        sync: false
+      - key: SKILLTRAIL_AI_API_KEY
+        sync: false

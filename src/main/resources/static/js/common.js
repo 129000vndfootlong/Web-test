@@ -431,6 +431,7 @@ function card(c, mine) {
    <div class="collapse navbar-collapse" id="nav"><ul class="navbar-nav me-auto">
     <li class="nav-item"><a class="nav-link${on('index.html')}" href="index.html">Home</a></li>
     <li class="nav-item"><a class="nav-link${on('courses.html')}" href="courses.html">Courses</a></li>
+    <li class="nav-item"><a class="nav-link${on('sessions.html')}" href="sessions.html"><i class="bi bi-broadcast"></i> Sessions</a></li>
     <li class="nav-item"><a class="nav-link${on('support.html')}" href="support.html">Support</a></li>
     <li class="nav-item"><a class="nav-link${on('feedback.html')}" href="feedback.html">Feedback</a></li>
     <li class="nav-item"><a class="nav-link${on('about.html')}" href="about.html">About</a></li>

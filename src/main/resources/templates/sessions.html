@@ -93,7 +93,8 @@
         const el = $('#ssFilters'); if (!el) return;
         const tabs = [{ k: 'all', l: 'All sessions' }, { k: 'open', l: 'Seats available' }];
         if (isStudent()) tabs.push({ k: 'mine', l: 'My bookings' });
-        el.innerHTML = tabs.map(({ k, l }) => `<button type="button" role="tab" class="ss-tab${filter === k ? ' on' : ''}" data-filter="${k}">${l}</button>`).join('');
+        const sl = allSlots(), n = { all: sl.length, open: sl.filter(s => s.left > 0).length, mine: sl.filter(s => s.mine).length };
+        el.innerHTML = tabs.map(({ k, l }) => `<button type="button" role="tab" aria-selected="${filter === k}" class="ss-tab${filter === k ? ' on' : ''}" data-filter="${k}">${l} <span class="ss-count">${n[k]}</span></button>`).join('');
       }
 
       function renderLive() {

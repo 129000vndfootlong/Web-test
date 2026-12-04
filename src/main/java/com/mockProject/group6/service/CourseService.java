@@ -747,7 +747,7 @@ public class CourseService {
         String type = In.str(b, "type");
         need("VIDEO".equals(type) || "TEXT".equals(type) || "FILE".equals(type), "Invalid lesson type");
         String url = In.trim(b, "contentUrl");
-        need("TEXT".equals(type) || url.toLowerCase().matches("^https?://.*"), "Enter a valid http(s) link for video or file lessons");
+        need("TEXT".equals(type) || url.toLowerCase().matches("^(https?://|/uploads/videos/).+"), "Enter a valid http(s) link, or upload a video, for video or file lessons");
         Double minutes = In.num(b, "minutes");
         need(minutes == null || minutes >= 0, "Minutes must be 0 or more");
         String text = In.str(b, "text");

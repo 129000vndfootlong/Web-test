@@ -449,3 +449,7 @@ a.qdot {
     opacity: .55;
     cursor: not-allowed;
 }
+/* real videos: the shared player (iframe via .ratio, or <video>) fills the box */
+.video-box.has-media { display: block; background: #000; }
+.video-box.has-media .ratio, .video-box.has-media .lesson-video { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+.video-box.has-media .ratio iframe { border: 0; }

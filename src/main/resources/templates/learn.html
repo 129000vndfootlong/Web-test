@@ -76,8 +76,8 @@
         if (b.type === 'list') return '<div class="block">' + title + '<ul class="checks mb-0">' + b.items.map(t => '<li><i class="bi bi-check-circle-fill"></i> ' + esc(t) + '</li>').join('') + '</ul></div>';
         return '';
       }
-      const player = l => l.type !== 'Video' ? '' : l.videoUrl ? '<div class="video-box mb-4"><iframe src="' + esc(l.videoUrl) + '" allowfullscreen></iframe></div>'
-        : '<div class="video-box mb-4"><div><i class="bi bi-play-circle-fill play"></i><div class="mt-2">' + esc(l.title) + '</div><small class="text-white-50">Video placeholder · ' + l.minutes + ' min · set Lessons.videoUrl to embed a real video</small></div></div>';
+      const player = l => l.type !== 'Video' ? '' : l.videoUrl && videoEmbed(l.videoUrl, l.title) ? '<div class="video-box mb-4 has-media">' + videoEmbed(l.videoUrl, l.title) + '</div>'
+        : '<div class="video-box mb-4"><div><i class="bi bi-play-circle-fill play"></i><div class="mt-2">' + esc(l.title) + '</div><small class="text-white-50">No video has been added to this lesson yet (' + l.minutes + ' min)</small></div></div>';
 
       /* ---------- sidebar ---------- */
       function side(cur) {

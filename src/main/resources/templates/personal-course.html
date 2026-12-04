@@ -29,10 +29,10 @@
         <div class="mb-3"><label class="form-label" for="lTitle">Lesson title *</label><input class="form-control" id="lTitle" maxlength="150"></div>
         <div class="row g-3 mb-3">
           <div class="col-md-6"><label class="form-label" for="lType">Type</label>
-            <select class="form-select" id="lType"><option value="TEXT">Study notes (text)</option><option value="VIDEO">Video link</option><option value="FILE">File / document link</option></select></div>
+            <select class="form-select" id="lType"><option value="TEXT">Study notes (text)</option><option value="VIDEO">Video (link or upload)</option><option value="FILE">File / document link</option></select></div>
           <div class="col-md-6"><label class="form-label" for="lMin">Minutes</label><input class="form-control" id="lMin" type="number" min="0" value="5"></div>
         </div>
-        <div class="mb-3" id="lUrlBox"><label class="form-label" for="lUrl">Link (https://…) *</label><input class="form-control" id="lUrl" type="url" placeholder="https://..."></div>
+        <div class="mb-3" id="lUrlBox"><label class="form-label" for="lUrl">Link (https://…, YouTube, Vimeo) *</label><input class="form-control" id="lUrl" type="url" placeholder="https://..."></div>
         <div><label class="form-label" for="lText">Notes</label><textarea class="form-control" id="lText" rows="8" placeholder="Write your study notes here"></textarea></div>
       </div>
       <div class="modal-footer"><button class="btn btn-outline-light" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" id="lSave">Save lesson</button></div>
@@ -127,7 +127,8 @@
       }
 
       const findLesson = lid => { for (const s of course.sections) for (const l of s.lessons) if (l.lessonId === lid) return l; };
-      const syncType = () => $('#lUrlBox').classList.toggle('d-none', $('#lType').value === 'TEXT');
+      const syncPicker = videoPicker($('#lUrl'), $('#lType'));
+      const syncType = () => { $('#lUrlBox').classList.toggle('d-none', $('#lType').value === 'TEXT'); syncPicker(); };
       $('#lType').onchange = syncType;
       function openLesson(sectionId, l) {
         editing = { sectionId, lessonId: l?.lessonId };

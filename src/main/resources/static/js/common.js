@@ -151,13 +151,63 @@ addEventListener('load', () => document.querySelectorAll('img[src]').forEach(i =
 const LICON = { VIDEO: 'play-circle', TEXT: 'file-text', FILE: 'file-earmark-arrow-down' };
 const SBADGE = { DRAFT: 'secondary', PENDING: 'warning text-dark', PUBLISHED: 'success', REJECTED: 'danger' };
 const statusBadge = s => `<span class="badge bg-${SBADGE[s]}">${s}</span>`;
-const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '#';
+const safeUrl = u => /^(https?:\/\/|\/uploads\/)/i.test(u || '') ? u : '#'; // /uploads/... = a file stored by this site
 const textHtml = t => String(t || '').split(/\n\n+/).filter(Boolean).map(p => p.startsWith('## ') ? '<h6 class="mt-3">' + esc(p.slice(3)) + '</h6>'
   : p.startsWith('- ') ? '<ul class="checks">' + p.split('\n').map(x => '<li><i class="bi bi-dot"></i> ' + esc(x.replace(/^- /, '')) + '</li>').join('') + '</ul>' : '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>').join('');
+
+/* ===== course videos: one place that turns a lesson's link into a real player =====
+   Accepts: YouTube (watch / youtu.be / shorts / embed), Vimeo, Google Drive "view" links, and direct files (.mp4 .webm .ogg .mov,
+   including files uploaded to this site under /uploads/videos/). Anything else becomes an "Open video" link. */
+function videoEmbed(url, title = 'Lesson video') {
+  url = String(url || '').trim(); if (!url) return '';
+  const t = esc(title);
+  const yt = url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/i);
+  if (yt) return `<div class="ratio ratio-16x9"><iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}?rel=0" title="${t}" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>`;
+  const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
+  if (vm) return `<div class="ratio ratio-16x9"><iframe src="https://player.vimeo.com/video/${vm[1]}" title="${t}" allow="fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`;
+  const gd = url.match(/drive\.google\.com\/file\/d\/([\w-]+)/i);
+  if (gd) return `<div class="ratio ratio-16x9"><iframe src="https://drive.google.com/file/d/${gd[1]}/preview" title="${t}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>`;
+  if (/\.(mp4|webm|ogg|ogv|mov|m4v)(\?.*)?$/i.test(url) && /^(https?:\/\/|\/uploads\/)/i.test(url))
+    return `<video class="lesson-video" controls controlsList="nodownload" preload="metadata" playsinline src="${esc(url)}">Your browser cannot play this video. <a href="${esc(url)}">Download it</a>.</video>`;
+  return /^https?:\/\//i.test(url) ? `<a class="player text-decoration-none" href="${esc(url)}" target="_blank" rel="noopener"><i class="bi bi-play-circle-fill"></i><span>Open video: ${t}</span></a>` : '';
+}
+/* Upload a video file to /api/videos (admins and students; the server checks the real file type). Returns the stored path, e.g. /uploads/videos/ab12.mp4.
+   Uses XHR instead of fetch so the progress bar can move. */
+function uploadVideo(file, onProgress) {
+  return new Promise((ok, no) => {
+    if (!file) return no({ message: 'Choose a video file first' });
+    const fd = new FormData(); fd.append('file', file);
+    const x = new XMLHttpRequest(); x.open('POST', CONFIG.API_BASE + '/videos');
+    if (state.token) x.setRequestHeader('Authorization', 'Bearer ' + state.token);
+    x.upload.onprogress = e => { if (e.lengthComputable && onProgress) onProgress(Math.round(e.loaded / e.total * 100)); };
+    x.onerror = () => no({ message: 'Upload failed. Check your connection.' });
+    x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (_) { }
+      x.status >= 200 && x.status < 300 && j.url ? ok(j.url) : no({ message: j.message || (x.status === 413 ? 'That video is too large' : 'Upload failed') }); };
+    x.send(fd);
+  });
+}
+
+/* Adds "Upload a video file" under a link input. After the upload the input holds the stored path, so saving the lesson works as before.
+   Returns sync(): call it whenever the lesson type changes (the picker is only shown for VIDEO lessons). */
+function videoPicker(input, typeSelect) {
+  if (!input) return () => { };
+  input.insertAdjacentHTML('afterend', `<div class="vid-up mt-2"><label class="btn btn-sm btn-outline-light mb-0"><i class="bi bi-cloud-arrow-up"></i> Upload a video file<input type="file" accept="video/mp4,video/webm,video/ogg" hidden></label>
+    <span class="small text-secondary ms-2 vid-name">MP4 or WebM, up to 300 MB. Or paste a YouTube / Vimeo link above.</span>
+    <div class="progress mt-2 d-none" style="height:6px"><div class="progress-bar" style="width:0"></div></div></div>`);
+  const box = input.nextElementSibling, file = box.querySelector('input[type=file]'), bar = box.querySelector('.progress-bar'), wrap = box.querySelector('.progress'), name = box.querySelector('.vid-name');
+  file.onchange = async () => {
+    const f = file.files[0]; if (!f) return;
+    wrap.classList.remove('d-none'); bar.style.width = '0'; name.textContent = 'Uploading ' + f.name + '…'; file.disabled = true;
+    try { input.value = await uploadVideo(f, p => { bar.style.width = p + '%'; name.textContent = 'Uploading ' + f.name + ' (' + p + '%)'; }); name.textContent = 'Uploaded: ' + f.name; toast('Video uploaded'); }
+    catch (e) { name.textContent = 'Upload failed'; toast(e.message || 'Upload failed', 'danger'); }
+    finally { file.disabled = false; file.value = ''; setTimeout(() => wrap.classList.add('d-none'), 800); }
+  };
+  const sync = () => box.classList.toggle('d-none', !!typeSelect && typeSelect.value !== 'VIDEO');
+  sync(); return sync;
+}
 function lessonHtml(l) {
-  const yt = (l.contentUrl || '').match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{11})/); let media = '';
-  if (l.type === 'VIDEO') media = yt ? `<div class="ratio ratio-16x9 mb-3"><iframe src="https://www.youtube.com/embed/${yt[1]}" allowfullscreen></iframe></div>`
-    : `<a class="player mb-3 text-decoration-none" href="${esc(safeUrl(l.contentUrl))}" target="_blank" rel="noopener"><i class="bi bi-play-circle-fill"></i><span>Open video: ${esc(l.title)}</span></a>`;
+  let media = '';
+  if (l.type === 'VIDEO') media = '<div class="mb-3">' + (videoEmbed(l.contentUrl, l.title) || '<p class="text-secondary">No video has been added yet.</p>') + '</div>';
   if (l.type === 'FILE') media = `<a class="btn btn-outline-light mb-3" href="${esc(safeUrl(l.contentUrl))}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-arrow-down"></i> Download file</a>`;
   return media + textHtml(l.text);
 }
@@ -212,6 +262,7 @@ const UI_CSS = `
 .admin-pill { display: inline-block; margin-left: 0.4rem; padding: 0.15rem 0.6rem; border-radius: 50rem; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.05em; color: #1a1040; }
 .admin-pill { background: linear-gradient(135deg, #f59e0b, #fbbf24); }
 .admin-nav { border-bottom: 2px solid #f59e0b !important; }
+.lesson-video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; background: #000; }
 .player { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; aspect-ratio: 16 / 9; border-radius: 14px; background: linear-gradient(135deg, #1a1040, #2a3358); color: #cbd5ff; }
 .player i { font-size: 3.5rem; color: var(--brand2); }
 .lesson.active { background: rgba(109, 93, 252, 0.22); color: #fff; }
@@ -423,6 +474,7 @@ function card(c, mine) {
   document.body.classList.add('d-flex', 'flex-column', 'min-vh-100');
   document.head.insertAdjacentHTML('beforeend', '<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>' + UI_CSS + CERT_CSS + '</style><link href="css/fx.css" rel="stylesheet">');
   const pill = '';
+  const MORE = [['support.html', 'Support', 'life-preserver'], ['feedback.html', 'Feedback', 'chat-square-heart'], ['about.html', 'About', 'info-circle'], ['contact.html', 'Contact', 'envelope']], moreOn = MORE.some(m => m[0] === p);
   const avatar = u?.avatar || '';
   document.body.insertAdjacentHTML('afterbegin', `<div class="bg"><i></i><i></i><i></i><i></i></div>
   <nav class="navbar navbar-expand-lg sticky-top glass ${role === 'ADMIN' ? 'admin-nav' : ''}"><div class="container">
@@ -432,21 +484,26 @@ function card(c, mine) {
     <li class="nav-item"><a class="nav-link${on('index.html')}" href="index.html">Home</a></li>
     <li class="nav-item"><a class="nav-link${on('courses.html')}" href="courses.html">Courses</a></li>
     <li class="nav-item"><a class="nav-link${on('sessions.html')}" href="sessions.html"><i class="bi bi-broadcast"></i> Sessions</a></li>
-    <li class="nav-item"><a class="nav-link${on('support.html')}" href="support.html">Support</a></li>
-    <li class="nav-item"><a class="nav-link${on('feedback.html')}" href="feedback.html">Feedback</a></li>
-    <li class="nav-item"><a class="nav-link${on('about.html')}" href="about.html">About</a></li>
-    <li class="nav-item"><a class="nav-link${on('contact.html')}" href="contact.html">Contact</a></li>
     ${u ? `<li class="nav-item"><a class="nav-link${on('my-courses.html')}" href="my-courses.html">My Courses</a></li>` : ''}
     ${u ? `<li class="nav-item"><a class="nav-link${on('skills.html') || on('skill-quiz.html')}" href="skills.html"><i class="bi bi-award"></i> Skills</a></li>` : ''}
     ${role === 'STUDENT' ? `<li class="nav-item"><a class="nav-link${on('personal-courses.html') || on('personal-course.html')}" href="personal-courses.html"><i class="bi bi-journal-plus"></i> Personal</a></li>` : ''}
     ${role === 'ADMIN' ? `<li class="nav-item"><a class="nav-link${on('admin.html')}" href="admin.html"><i class="bi bi-shield-lock"></i> Admin</a></li>` : ''}
-
+    <li class="nav-item dropdown"><a class="nav-link dropdown-toggle${moreOn ? ' active' : ''}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">More <i class="bi bi-chevron-down nav-caret"></i></a>
+     <ul class="dropdown-menu glass">${MORE.map(m => `<li><a class="dropdown-item${on(m[0])}" href="${m[0]}"><i class="bi bi-${m[2]}"></i>${m[1]}</a></li>`).join('')}</ul></li>
    </ul>
-   ${u ? `<div class="dropdown d-inline-block me-2"><button class="btn btn-outline-light btn-sm position-relative" id="bell" data-bs-toggle="dropdown" aria-label="Notifications"><i class="bi bi-bell"></i><span id="bellN" class="badge bg-danger rounded-pill position-absolute top-0 start-100 translate-middle d-none"></span></button>
+   <div class="nav-tools">
+   ${u ? `${role === 'STUDENT' ? '<a id="walletChip" href="topup.html" class="wallet-chip" title="Your balance. Click to top up"><i class="bi bi-wallet2"></i><span id="walletN">…</span><i class="bi bi-plus-circle-fill"></i></a>' : ''}
+     <div class="dropdown d-inline-block"><button class="btn btn-outline-light btn-sm position-relative" id="bell" data-bs-toggle="dropdown" aria-label="Notifications"><i class="bi bi-bell"></i><span id="bellN" class="badge bg-danger rounded-pill position-absolute top-0 start-100 translate-middle d-none"></span></button>
       <div class="dropdown-menu dropdown-menu-end p-0 glass" id="bellList" style="width:320px;max-height:380px;overflow:auto"><div class="notif text-secondary">No notifications</div></div></div>
-     <a href="profile.html" class="user-chip text-reset text-decoration-none me-2${on('profile.html')}">${avatar ? `<img class="nav-avatar" src="${avatar}" alt="Profile">` : `<span class="nav-avatar nav-avatar-fallback">${esc((u.fullName || 'U').split(' ').map(x => x[0]).slice(0, 2).join(''))}</span>`}<span>Hi, ${esc(u.fullName)}</span></a><button class="btn btn-outline-light btn-sm" onclick="logout()">Logout</button>`
-      : `<span class="badge rounded-pill text-bg-secondary me-2" title="You are browsing as a guest. Log in to enroll, buy and review courses.">Guest</span><a href="login.html" class="btn btn-outline-light btn-sm me-2">Login</a><a href="signup.html" class="btn btn-primary btn-sm">Sign up</a>`}
-   <button class="btn btn-sm theme-toggle ms-lg-2" id="themeToggle" type="button"></button></div></div></nav>`);
+     <div class="dropdown d-inline-block"><button type="button" class="user-chip${on('profile.html')}" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu">${avatar ? `<img class="nav-avatar" src="${avatar}" alt="">` : `<span class="nav-avatar nav-avatar-fallback">${esc((u.fullName || 'U').split(' ').map(x => x[0]).slice(0, 2).join(''))}</span>`}<span class="user-name">${esc(u.fullName)}</span><i class="bi bi-chevron-down nav-caret"></i></button>
+      <ul class="dropdown-menu dropdown-menu-end glass user-menu">
+       <li class="user-menu-head"><b>${esc(u.fullName)}</b><small>${esc(u.email || '')}${u.email ? ' · ' : ''}${esc(role || '')}</small></li>
+       <li><a class="dropdown-item" href="profile.html"><i class="bi bi-person-circle"></i>My profile</a></li>
+       ${role === 'STUDENT' ? '<li><a class="dropdown-item" href="topup.html"><i class="bi bi-wallet2"></i>Top up balance</a></li><li><a class="dropdown-item" href="transactions.html"><i class="bi bi-receipt"></i>Transactions</a></li>' : ''}
+       <li><hr class="dropdown-divider"></li>
+       <li><button type="button" class="dropdown-item text-danger" onclick="logout()"><i class="bi bi-box-arrow-right"></i>Logout</button></li></ul></div>`
+      : `<span class="badge rounded-pill text-bg-secondary" title="You are browsing as a guest. Log in to enroll, buy and review courses.">Guest</span><a href="login.html" class="btn btn-outline-light btn-sm">Login</a><a href="signup.html" class="btn btn-primary btn-sm">Sign up</a>`}
+   <button class="btn btn-sm theme-toggle" id="themeToggle" type="button"></button></div></div></div></nav>`);
   const themeButton = document.getElementById('themeToggle'); if (themeButton) { themeButton.addEventListener('click', toggleTheme); paintThemeToggle(); }
   document.body.insertAdjacentHTML('beforeend', `<footer class="footer2 glass mt-auto"><div class="container"><div class="row g-4">
     <div class="col-lg-4"><a class="navbar-brand fw-bold mb-3" href="index.html"><b class="brand-mark"><i class="bi bi-mortarboard-fill"></i></b><span class="brand-word">Skill<span>Trail</span></span></a>
@@ -517,6 +574,10 @@ function card(c, mine) {
   $('#toTop').onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
   const f = JSON.parse(sessionStorage.getItem('flash') || 'null');
   if (f) { sessionStorage.removeItem('flash'); toast(f[0], f[1]); }
+  if (role === 'STUDENT') { // balance chip in the navbar: loads once, then refreshes after any top-up or wallet payment
+    const paint = () => api('/wallet').then(w => { const el = $('#walletN'); if (el) el.textContent = new Intl.NumberFormat('vi-VN').format(w.balance || 0) + ' ₫'; }).catch(() => $('#walletChip')?.remove());
+    paint(); document.addEventListener('walletchange', paint);
+  }
   if (u) {
     api('/notifications/me').then(l => {
       const n = l.filter(x => !x.read).length; if (n) { $('#bellN').textContent = n; $('#bellN').classList.remove('d-none'); }

@@ -414,7 +414,7 @@
               </select>
             </div>
             <div class="col-md-9">
-              <input name="contentUrl" class="form-control" placeholder="Video / file link (https://...)">
+              <input name="contentUrl" class="form-control" placeholder="Video link (YouTube, Vimeo, .mp4) or file link">
               <textarea name="text" rows="3" class="form-control d-none" placeholder="Lesson text"></textarea>
             </div>
             <div class="col-md-3">
@@ -602,7 +602,8 @@
         e.preventDefault();
         try { await api('/courses/' + curId + '/sections', 'POST', { title: secForm.title.value }); secForm.reset(); await openCurriculum(); } catch (x) { toast(x.message || 'Action failed', 'danger'); }
       };
-      lesForm.type.onchange = () => { const t = lesForm.type.value === 'TEXT'; lesForm.text.classList.toggle('d-none', !t); lesForm.contentUrl.classList.toggle('d-none', t); };
+      const syncLesPicker = videoPicker(lesForm.contentUrl, lesForm.type);
+      lesForm.type.onchange = () => { const t = lesForm.type.value === 'TEXT'; lesForm.text.classList.toggle('d-none', !t); lesForm.contentUrl.classList.toggle('d-none', t); syncLesPicker(); };
       lesForm.onsubmit = async e => {
         e.preventDefault();
         if (!lesForm.sectionId.value) return toast('Add a section first', 'warning');

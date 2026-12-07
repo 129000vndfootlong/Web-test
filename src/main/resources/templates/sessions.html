@@ -265,7 +265,8 @@
           const body = ev.slots.map(s => `<div class="ss-rs"><div class="ss-rs-h"><b><i class="bi bi-geo-alt-fill"></i> ${esc(s.venue)}</b><small>${esc(day(s.startsAt))} · ${s.booked}/${s.capacity} booked</small></div>`
             + (s.attendees.length ? `<ol>${s.attendees.map(a => `<li><span class="ss-av">${esc(initials(a.name))}</span><span><b>${esc(a.name)}</b><small>${esc(a.email)}${a.bookedAt ? ' · booked ' + esc(stamp(a.bookedAt)) : ''}</small></span></li>`).join('')}</ol>` : '<p class="ss-empty">Nobody yet.</p>') + '</div>').join('') || '<p class="ss-empty">This session has no slots yet.</p>';
           ask('Who booked: ' + ev.title, `<p class="ss-empty mb-2">${total} ${total === 1 ? 'person has' : 'people have'} booked in total.</p><div class="ss-roster">${body}</div>`, async () => {
-            const rows = [['Session', 'Venue', 'Starts', 'Name', 'Email', 'Booked at']];
+            const rows = [];
+            rows.push(['Session', 'Venue', 'Starts', 'Name', 'Email', 'Booked at']);
             ev.slots.forEach(s => s.attendees.forEach(a => rows.push([ev.title, s.venue, s.startsAt.replace('T', ' '), a.name, a.email, (a.bookedAt || '').replace('T', ' ')])));
             download(ev.title.replace(/\W+/g, '-').toLowerCase() + '-attendees.csv', rows.map(r => r.map(csvCell).join(',')).join('\r\n'), 'text/csv'); toast('Attendee list downloaded', 'info');
           }, 'Download CSV'); },

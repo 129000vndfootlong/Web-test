@@ -138,6 +138,7 @@
           <button class="nav-link" data-tab="payment"><i class="bi bi-credit-card"></i><span>Payments</span></button>
           <button class="nav-link" data-tab="enrollment"><i class="bi bi-person-plus"></i><span>Enrollments</span></button>
           <button class="nav-link" data-tab="completion"><i class="bi bi-patch-check"></i><span>Completions</span></button>
+          <button class="nav-link" data-tab="bookings"><i class="bi bi-calendar-check"></i><span>Session bookings</span></button>
 
           <div class="side-label">Tracking</div>
           <button class="nav-link" data-tab="pages"><i class="bi bi-signpost-split"></i><span>Page visits</span></button>
@@ -497,6 +498,16 @@
         pages: { title: 'Pages and sites visited', path: '/admin/tracking/pages', head: ['Time', 'User', 'Email', 'Page', 'Title', 'Location', 'IP address'], badge: -1, row: l => [fmt(l.createdAt), l.userName || 'Guest', l.email, l.url, l.title, l.location, l.ip] },
         feedback: { title: 'User feedback', path: '/admin/feedback', head: ['Time', 'Name', 'Email', 'Message', 'Thank-you email'], badge: 4, row: l => [fmt(l.createdAt), l.name, l.email, l.message, l.emailSent ? 'SENT' : 'NOT SENT'] },
         chat: { title: 'Chatbot questions', path: '/admin/chat-logs', head: ['Time', 'User', 'Question', 'Result', 'Answer', 'Model'], badge: 3, row: l => [fmt(l.createdAt), l.userName || 'Guest', l.question, l.blocked ? 'BLOCKED' : 'ANSWERED', l.answer, l.provider + ' / ' + l.model] },
+        // Sharing sessions: who booked which slot. /api/sessions gives admins the attendee list of every slot; flatten it into one row per booking, newest first.
+        bookings: {
+          title: 'Session bookings', head: ['Booked at', 'Session', 'Topic', 'Venue', 'Session time', 'Student', 'Email'], badge: -1,
+          load: async () => {
+            const d = await api('/sessions'), out = [];
+            d.events.forEach(e => e.slots.forEach(s => (s.attendees || []).forEach(a => out.push({ bookedAt: a.bookedAt, session: e.title, topic: e.topic, venue: s.venue, startsAt: s.startsAt, name: a.name, email: a.email }))));
+            return out.sort((x, y) => String(y.bookedAt).localeCompare(String(x.bookedAt)));
+          },
+          row: l => [fmt(l.bookedAt), l.session, l.topic, l.venue, fmt(l.startsAt), l.name, l.email]
+        },
         completion: { title: 'Completion logs', head: ['Time', 'User', 'Email', 'Course', 'Result'], badge: -1, row: l => [fmt(l.createdAt), l.userName, l.email, l.courseTitle, l.detail || 'Completed'] }
       };
 

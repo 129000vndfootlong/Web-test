@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Creates the tables of the skill-sharing sessions feature (SharingEvents, SharingSlots, SharingBookings) at startup if they are
- * missing, and adds one sample session ("SQL Knowledge Sharing Session") when there are none yet. Safe to run on every start.
+ * missing, and adds sample sessions (SQL, Python, Git, UI/UX, interview prep, Docker) that are missing. Safe to run on every start.
  * If the database user may not create tables it only logs a warning and the app still starts.
  */
 @Component
@@ -46,16 +46,34 @@ public class SharingSchema implements ApplicationRunner {
         }
     }
 
+    /** Sample sessions. Each one is added only if no session with that title exists yet, so it also works on a database that already has data. */
     private void seed() {
-        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM SharingEvents", Integer.class);
-        if (n == null || n > 0) return;
-        Integer id = jdbc.queryForObject("INSERT INTO SharingEvents(Title, Topic, Description, HostName) VALUES (?, ?, ?, ?) RETURNING EventId", Integer.class,
-                "SQL Knowledge Sharing Session", "Databases",
-                "A relaxed hour of joins, indexes and query-tuning tricks. Bring a query that annoys you and we will fix it together.", "SkillTrail Team");
         String slot = "INSERT INTO SharingSlots(EventId, Venue, StartsAt, DurationMin, Capacity) VALUES (?, ?, date_trunc('day', LOCALTIMESTAMP) + CAST(? AS INTERVAL), ?, ?)";
-        jdbc.update(slot, id, "Room A101", "1 day 9 hours", 90, 5);
-        jdbc.update(slot, id, "Lab B204", "1 day 14 hours", 90, 3);
-        jdbc.update(slot, id, "Online (Google Meet)", "2 days 19 hours", 90, 8);
-        log.info("Added the sample sharing session");
+        sample("SQL Knowledge Sharing Session", "Databases",
+                "A relaxed hour of joins, indexes and query-tuning tricks. Bring a query that annoys you and we will fix it together.", "SkillTrail Team", slot,
+                new Object[][]{{"Room A101", "1 day 9 hours", 90, 5}, {"Lab B204", "1 day 14 hours", 90, 3}, {"Online (Google Meet)", "2 days 19 hours", 90, 8}});
+        sample("Python for Beginners: Your First Scripts", "Programming",
+                "Variables, loops and functions in one hands-on hour. Write a small script that automates something boring from your own day.", "Linh Tran", slot,
+                new Object[][]{{"Lab B101", "2 days 10 hours", 90, 12}, {"Online (Zoom)", "3 days 20 hours", 60, 30}});
+        sample("Git & GitHub Workflow for Teams", "DevOps",
+                "Branches, pull requests and fixing merge conflicts without panic. Learn the workflow most teams use every day.", "Minh Nguyen", slot,
+                new Object[][]{{"Room A203", "3 days 14 hours", 120, 10}, {"Online (Microsoft Teams)", "4 days 19 hours", 90, 25}});
+        sample("UI/UX Design Basics: Make It Easy to Use", "Design",
+                "Layout, colour, spacing and simple usability checks. We review real student projects and improve them live.", "Hana Pham", slot,
+                new Object[][]{{"Studio C301", "4 days 9 hours", 90, 8}, {"Studio C301", "4 days 14 hours", 90, 8}, {"Online (Google Meet)", "5 days 19 hours", 60, 20}});
+        sample("Interview Prep: Talk About Your Skills", "Career",
+                "Practise explaining your projects clearly, answering behavioural questions and asking good questions back. Mock interviews in pairs.", "SkillTrail Team", slot,
+                new Object[][]{{"Room A305", "5 days 10 hours", 90, 6}, {"Online (Zoom)", "6 days 20 hours", 90, 15}});
+        sample("Intro to Docker & Cloud Deployment", "Cloud",
+                "Package an app in a container and put it online. Bring a laptop with Docker installed; we deploy a small web app together.", "Khoa Le", slot,
+                new Object[][]{{"Lab B204", "6 days 13 hours", 120, 10}, {"Online (Google Meet)", "7 days 19 hours", 90, 25}});
+    }
+
+    private void sample(String title, String topic, String description, String host, String slotSql, Object[][] slots) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM SharingEvents WHERE Title = ?", Integer.class, title);
+        if (n != null && n > 0) return;
+        Integer id = jdbc.queryForObject("INSERT INTO SharingEvents(Title, Topic, Description, HostName) VALUES (?, ?, ?, ?) RETURNING EventId", Integer.class, title, topic, description, host);
+        for (Object[] s : slots) jdbc.update(slotSql, id, s[0], s[1], s[2], s[3]);
+        log.info("Added the sample sharing session: {}", title);
     }
 }

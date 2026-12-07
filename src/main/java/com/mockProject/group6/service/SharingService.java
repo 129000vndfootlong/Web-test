@@ -52,11 +52,12 @@ public class SharingService {
         }
         Map<Integer, List<Map<String, Object>>> attendees = new HashMap<>();
         if (admin) {
-            for (Map<String, Object> r : jdbc.queryForList("SELECT b.SlotId, x.UserId, x.FullName, x.Email FROM SharingBookings b JOIN Users x ON x.UserId = b.UserId ORDER BY b.BookingId")) {
+            for (Map<String, Object> r : jdbc.queryForList("SELECT b.SlotId, b.CreatedAt, x.UserId, x.FullName, x.Email FROM SharingBookings b JOIN Users x ON x.UserId = b.UserId ORDER BY b.BookingId")) {
                 Map<String, Object> a = new LinkedHashMap<>();
                 a.put("userId", Rows.i(r, "UserId"));
                 a.put("name", Rows.sn(r, "FullName"));
                 a.put("email", Rows.sn(r, "Email"));
+                a.put("bookedAt", Rows.ts(r, "CreatedAt"));
                 attendees.computeIfAbsent(Rows.i(r, "SlotId"), k -> new ArrayList<>()).add(a);
             }
         }
@@ -103,8 +104,10 @@ public class SharingService {
     @Transactional
     public int book(AuthUser u, int slotId) {
         // lock the slot so two people cannot take its last seat at the same time
-        List<Map<String, Object>> s = jdbc.queryForList("SELECT EventId, Capacity FROM SharingSlots WHERE SlotId = ? FOR UPDATE", slotId);
+        List<Map<String, Object>> s = jdbc.queryForList("SELECT EventId, Capacity, StartsAt, DurationMin FROM SharingSlots WHERE SlotId = ? FOR UPDATE", slotId);
         if (s.isEmpty()) throw new ApiException(404, "That slot no longer exists");
+        LocalDateTime endsAt = LocalDateTime.parse(Rows.ts(s.get(0), "StartsAt")).plusMinutes(Rows.i(s.get(0), "DurationMin"));
+        if (endsAt.isBefore(LocalDateTime.now())) throw new ApiException(409, "This slot has already ended");
         int eventId = Rows.i(s.get(0), "EventId"), capacity = Rows.i(s.get(0), "Capacity");
         Integer current = firstInt("SELECT SlotId FROM SharingBookings WHERE EventId = ? AND UserId = ?", eventId, u.userId());
         if (current != null && current == slotId) throw new ApiException(409, "You already booked this slot");

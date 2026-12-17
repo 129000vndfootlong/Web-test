@@ -798,3 +798,17 @@ html[data-bs-theme="light"] #stChat #stChatIn::placeholder{color:rgba(26,31,61,.
     finally { busy(false); input.focus(); }
   }
 })();
+/* Card expiry check used by top-up, checkout and cart. Takes "MM/YY"; returns '' when valid, otherwise the message to show. */
+function cardExpiryError(value) {
+  const m = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(String(value || '').trim());
+  if (!m) return 'Enter the expiry date as MM/YY';
+  const month = +m[1], year = 2000 + +m[2], now = new Date();
+  // a card stays valid until the end of its expiry month
+  if (year < now.getFullYear() || (year === now.getFullYear() && month < now.getMonth() + 1)) return 'This card has expired';
+  if (year > now.getFullYear() + 20) return 'Check the expiry year';
+  return '';
+}
+git add src/main/resources/static/js/common.js
+git commit -m "Fix card payment: add missing expiry check"
+git pull --rebase --autostash origin main
+git push origin main

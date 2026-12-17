@@ -808,7 +808,3 @@ function cardExpiryError(value) {
   if (year > now.getFullYear() + 20) return 'Check the expiry year';
   return '';
 }
-git add src/main/resources/static/js/common.js
-git commit -m "Fix card payment: add missing expiry check"
-git pull --rebase --autostash origin main
-git push origin main
